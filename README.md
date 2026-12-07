@@ -1,66 +1,66 @@
 # OpenGrab
 
-免费、开源的视频下载工具：粘贴链接 → 解析清晰度 → 下载到本地；v1.1 起支持**提取文案**（视频口播文字 → TXT + SRT），并提供面向 AI Agent 的命令行（`opengrab-cli`）与 MCP 接口。当前仅开发 **Windows 桌面端**，目标站点 YouTube / 抖音 / B 站，其余交给 yt-dlp 尽力支持。
+A free, open-source video downloader: paste a link → inspect the available quality → save it locally. Starting with v1.1 it can **extract a transcript** (spoken words in the video → TXT + SRT), and it offers a command-line interface for AI agents (`opengrab-cli`) plus an MCP interface. Development today is the **Windows desktop app** only. Target sites are YouTube, Douyin, and Bilibili; anything else is best-effort through yt-dlp.
 
-> **抖音支持现状**：yt-dlp 上游对抖音新签名的适配可能滞后，但应用内已通过**轻量兜底解析**恢复抖音：自动生成游客 ttwid + 只读分享页解析（无需签名 / 登录 / 浏览器），清晰度可选（1080P / 720P / 540P），下载仍由 yt-dlp 直链完成，**不需要配置任何 Cookie**；上游修复后自动恢复主路径。B 站通常无需 Cookie；YouTube 通常需要 Cookie 或代理。
+> **Douyin support today**: Upstream yt-dlp can lag behind Douyin's newer signatures, but the app already restores Douyin with a **lightweight fallback parser**: it generates a guest `ttwid` and reads the share page (no signature, login, or browser required). Quality is selectable (1080P / 720P / 540P). The download is still a direct URL completed by yt-dlp, and **no Cookie configuration is required**. When upstream support is fixed, the primary path is used again automatically. Bilibili usually needs no Cookie; YouTube usually needs a Cookie or a proxy.
 
-> **核心原则：不重复造轮子。** 解析与下载全部由 yt-dlp（+ FFmpeg）完成，本项目只做外壳、任务管理、Cookie、引擎更新，以及面向 Agent 的命令行 / MCP 入口。
+> **Core principle: do not reinvent the wheel.** Parsing and downloading are done entirely by yt-dlp (plus FFmpeg). This project is only the shell, task management, Cookies, engine updates, and the agent-facing CLI / MCP entry points.
 
-- 当前状态：**Release Candidate**——桌面端 B 站 / 抖音全链路真实下载已走通；`opengrab-cli` 与 MCP stdio 已落地。
-- 已知待办：YouTube 完整回归、许可证元数据字段收尾（根目录 `LICENSE` 已是 MIT，但 `shared/app-config.json` 的 `license.desktop` 仍为 TBD，`Cargo.toml` / `package.json` 尚缺 `license` 字段）、Windows 代码签名未配置。
+- Current status: **Release Candidate** — real end-to-end downloads on the desktop app are working for Bilibili and Douyin; `opengrab-cli` and MCP stdio are in place.
+- Known follow-ups: a full YouTube regression; finishing the license metadata fields (the root `LICENSE` is already MIT, but `license.desktop` in `shared/app-config.json` is still TBD, and `Cargo.toml` / `package.json` still have no `license` field); Windows code signing is not configured.
 
-## 1. 它是什么 / 不是什么
+## 1. What it is / what it is not
 
-**是**：一个「桌面壳 + 任务管理 + 体验」——把 yt-dlp 的能力包装成普通人可用的图形界面；同时也提供无头命令行 `opengrab-cli` 和 MCP stdio，供 AI Agent 与脚本复用同一套引擎、Cookie 和历史记录。引擎（yt-dlp / FFmpeg）可在应用内独立更新。
+**It is**: a desktop shell plus task management and the surrounding experience — yt-dlp wrapped in a graphical interface ordinary people can use. It also provides the headless CLI `opengrab-cli` and MCP stdio so AI agents and scripts can reuse the same engines, Cookies, and history. The engines (yt-dlp / FFmpeg) can be updated on their own from inside the app.
 
-**不是**（v1 明确不做）：
+**It is not** (explicitly out of scope for v1):
 
-- 不做在线服务 / 多用户账号体系
-- 不做移动端（iOS / macOS / Linux / Android 当前不在本仓库范围内）
-- 不做 DRM 破解，不支持绕过付费墙 / 会员内容的加密保护
-- 不做视频编辑、转码工作室
-- 不做抖音「博主主页批量下载」（已定为后续版本）
-- 不收集任何用户数据；v1 无遥测、无统计、无广告 SDK
+- An online service or a multi-user account system
+- Mobile clients (iOS / macOS / Linux / Android are outside this repository today)
+- DRM circumvention, or bypassing the encryption that protects paywalled or member-only content
+- A video editor or a transcoding studio
+- Bulk download of a Douyin creator's profile (scheduled for a later version)
+- Collection of any user data; v1 has no telemetry, no analytics, and no ad SDK
 
-## 2. 功能特性
+## 2. Features
 
-### 链接输入与解析
+### Link input and parsing
 
-- 粘贴单个链接；支持从整段分享文本中自动提取 URL
-- 短链自动展开：`v.douyin.com`、`b23.tv`、`youtu.be`
-- 解析预览：标题、封面、作者、时长、可选清晰度 / 格式
-- 播放列表 / 合集 / B 站分 P：列出条目，可勾选批量下载
+- Paste a single link; a URL is extracted automatically from a full share-text blob
+- Short links are expanded: `v.douyin.com`, `b23.tv`, `youtu.be`
+- Parse preview: title, thumbnail, author, duration, and selectable quality / format
+- Playlists, collections, and Bilibili multi-part videos: entries are listed and can be selected for batch download
 
-### 下载
+### Download
 
-- 最佳画质或指定清晰度（MP4）；音视频分离流由 FFmpeg 自动合并
-- 仅音频下载（MP3 / M4A）
-- 抖音无水印优先路径 + 兜底直链
-- 实时进度、速度、剩余时间；暂停 / 继续 / 取消 / 重试
+- Best quality or a chosen quality (MP4); split audio and video streams are merged automatically by FFmpeg
+- Audio only (MP3 / M4A)
+- Douyin prefers a watermark-free path, plus a fallback direct URL
+- Live progress, speed, and time remaining; pause / resume / cancel / retry
 
-### 提取文案（v1.1）
+### Transcript extraction (v1.1)
 
-- 优先拉取平台字幕；无字幕时用本地 **whisper.cpp** 识别
-- 输出 TXT + SRT；支持在线链接与本机音视频文件（命令行）
-- 模型不随安装包分发，首次使用按需下载并校验哈希
+- Platform subtitles are fetched first; if there are none, local **whisper.cpp** transcribes the audio
+- Output is TXT + SRT; online links and local audio/video files are supported (CLI)
+- Models are not shipped in the installer; they are downloaded on first use and hash-checked
 
-### Cookie 与引擎
+### Cookies and engines
 
-- Cookie：浏览器检测导入或 cookies.txt；Windows 下 DPAPI 加密存放，**不入库**
-- 引擎：首启 / 自检修复按 manifest 下载 yt-dlp、FFmpeg（及 Deno 等依赖），支持多镜像与回滚
+- Cookies: detect and import from a browser, or import `cookies.txt`; on Windows they are stored encrypted with DPAPI and are **not committed to the repository**
+- Engines: on first launch, or during self-check and repair, yt-dlp, FFmpeg (and dependencies such as Deno) are downloaded from the manifest, with multiple mirrors and rollback
 
-### Agent 接口
+### Agent interface
 
-- `opengrab-cli`：status / probe / download / transcript，stdout 单行 JSON
-- MCP stdio：`opengrab_status` / `opengrab_probe` / `opengrab_download` / `opengrab_transcript`
+- `opengrab-cli`: status / probe / download / transcript, one JSON line on stdout
+- MCP stdio: `opengrab_status` / `opengrab_probe` / `opengrab_download` / `opengrab_transcript`
 
-## 3. 环境要求
+## 3. Requirements
 
-- Windows 10+（x64）
-- 开发构建：Node.js 20+（CI 使用 24）、Rust stable、WebView2（Win10/11 通常已具备）
-- 运行时引擎二进制**不进仓库**，由应用按 `shared/engine-manifest.json` / `shared/asr-manifest.json` 拉取
+- Windows 10+ (x64)
+- Development builds: Node.js 20+ (CI uses 24), Rust stable, WebView2 (usually already present on Windows 10/11)
+- Runtime engine binaries are **not in the repository**; the app fetches them from `shared/engine-manifest.json` / `shared/asr-manifest.json`
 
-## 4. 快速开始（开发）
+## 4. Quick start (development)
 
 ```powershell
 git clone <this-repo-url> opengrab
@@ -69,9 +69,9 @@ npm ci
 npm run tauri dev
 ```
 
-或双击 `desktop/启动开发模式.bat`。
+Or double-click `desktop/启动开发模式.bat`.
 
-前端单独构建：
+Frontend-only build:
 
 ```powershell
 cd desktop
@@ -79,7 +79,7 @@ npm ci
 npm run build
 ```
 
-Rust / CLI：
+Rust / CLI:
 
 ```powershell
 cd desktop/src-tauri
@@ -87,20 +87,20 @@ cargo test
 cargo build --release --bin opengrab-cli
 ```
 
-CLI 产出：`desktop/src-tauri/target/release/opengrab-cli.exe`（可加入 PATH）。
+CLI output: `desktop/src-tauri/target/release/opengrab-cli.exe` (add it to PATH if you want).
 
-安装包（NSIS）：
+Installer (NSIS):
 
 ```powershell
 cd desktop
 npm run tauri build
 ```
 
-> 完整 GUI 安装包构建较重，且未配置代码签名时 SmartScreen 可能提示。引擎与 whisper 模型需网络下载。
+> A full GUI installer build is heavy, and SmartScreen may warn when code signing is not configured. Engines and whisper models require a network download.
 
-## 5. opengrab-cli 与 MCP
+## 5. opengrab-cli and MCP
 
-所有命令返回统一 JSON 信封：成功 `{"ok": true, "data": ...}`（退出码 0）；失败 `{"ok": false, "error": {...}}`（退出码 1）。
+Every command returns the same JSON envelope: success is `{"ok": true, "data": ...}` (exit code 0); failure is `{"ok": false, "error": {...}}` (exit code 1).
 
 ```powershell
 opengrab-cli status
@@ -111,7 +111,7 @@ opengrab-cli transcript "<URL-or-local-file>" --include-text
 opengrab-cli mcp
 ```
 
-MCP 配置示例（需已将 `opengrab-cli` 加入 PATH，或把 `command` 改成本机可执行文件绝对路径）：
+Example MCP config (`opengrab-cli` must already be on PATH, or change `command` to the absolute path of the local executable):
 
 ```json
 {
@@ -124,76 +124,76 @@ MCP 配置示例（需已将 `opengrab-cli` 加入 PATH，或把 `command` 改�
 }
 ```
 
-更细的 Agent 调用说明见 [`skills/opengrab/SKILL.md`](skills/opengrab/SKILL.md)。
+A more detailed agent calling guide is in [`skills/opengrab/SKILL.md`](skills/opengrab/SKILL.md).
 
-### 数据目录
+### Data directory
 
-默认复用桌面端数据目录（Windows：`%LOCALAPPDATA%` 下的应用数据目录，以实际应用标识为准）。可用 `--data-dir` 指定；Cookie 与 `tasks.db` 位于该目录下，**请勿提交到 Git**。
+By default this reuses the desktop app data directory (on Windows, the application data directory under `%LOCALAPPDATA%`, using the actual app identifier). Pass `--data-dir` to override it. Cookies and `tasks.db` live in that directory. **Do not commit them to Git.**
 
-## 6. 目录结构
+## 6. Layout
 
 ```
-.github/workflows/   Windows CI（tag / 手动触发）
+.github/workflows/   Windows CI (tag or manual dispatch)
 shared/              app-config · engine-manifest · asr-manifest · error-codes · test-urls
-skills/opengrab/     Agent Skill（CLI / MCP）
+skills/opengrab/     Agent skill (CLI / MCP)
 desktop/             Tauri 2 + React/TS
-  src/               前端
-  src-tauri/         Rust 核心（engine / scheduler / transcript / asr / cookies / agent / CLI）
-tools/               许可证生成与批测辅助脚本
+  src/               frontend
+  src-tauri/         Rust core (engine / scheduler / transcript / asr / cookies / agent / CLI)
+tools/               License generation and batch-test helper scripts
 LICENSE              MIT
 THIRDPARTY-NOTICES.md
 RELEASE-NOTES.md
 ```
 
-## 7. 测试
+## 7. Tests
 
 ```powershell
-# 前端单测
+# Frontend unit tests
 cd desktop
 npm run test:unit
 
-# 类型检查
+# Type check
 npx tsc --noEmit
 
-# Rust 库与集成测试（含 mock 的 transcript / agent CLI 等）
+# Rust library and integration tests (including mocked transcript / agent CLI)
 cd src-tauri
 cargo test
 ```
 
-真实站点 probe / download / transcript 依赖网络、Cookie 与引擎安装状态，需在本机用真实 URL 验收；仓库内集成测试使用 fixture / mock，不替代真机验证。
+Real-site probe / download / transcript runs depend on the network, Cookies, and whether the engines are installed. Accept those on a machine with real URLs. In-repo integration tests use fixtures and mocks and do not replace that check.
 
-## 8. 许可证与第三方
+## 8. License and third parties
 
-- 本仓库根目录 [`LICENSE`](LICENSE)：**MIT**（Copyright (c) 2026 OpenGrab）
-- 元数据收尾未完成：`shared/app-config.json` → `license.desktop` 仍为 TBD；`desktop/package.json` 与 `desktop/src-tauri/Cargo.toml` 尚未声明 `license` 字段。公开发布前建议统一为与 `LICENSE` 一致的 MIT（需维护者确认后改元数据）
-- 核心运行时依赖：yt-dlp（Unlicense）、FFmpeg（分发用 LGPL 构建）、Deno（YouTube JS 运行时）、whisper.cpp（MIT）与 ggml 模型（按需下载，不随包分发）
-- 清单见 [`THIRDPARTY-NOTICES.md`](THIRDPARTY-NOTICES.md)（可由 `tools/gen_licenses.py` 生成 / 更新）
+- Root [`LICENSE`](LICENSE): **MIT** (Copyright (c) 2026 OpenGrab)
+- License metadata is not finished: `shared/app-config.json` → `license.desktop` is still TBD; `desktop/package.json` and `desktop/src-tauri/Cargo.toml` do not yet declare a `license` field. Before a public release, align them with the MIT text in `LICENSE` (a maintainer should confirm before the metadata is changed)
+- Core runtime dependencies: yt-dlp (Unlicense), FFmpeg (an LGPL build for distribution), Deno (YouTube JS runtime), whisper.cpp (MIT), and ggml models (downloaded on demand, not shipped with the package)
+- The inventory is [`THIRDPARTY-NOTICES.md`](THIRDPARTY-NOTICES.md) (generate or update it with `tools/gen_licenses.py`)
 
-## 9. 项目状态（诚实说明）
+## 9. Project status
 
-| 项 | 状态 |
+| Item | Status |
 | --- | --- |
-| B 站解析 / 下载 | 已真实走通 |
-| 抖音解析 / 下载 | 兜底路径已真实走通；上游主路径视 yt-dlp 而定 |
-| YouTube | 需 Cookie / 代理；完整回归待验收 |
-| 提取文案 | 桌面端 + CLI 已落地；真实 URL 端到端视环境而定 |
-| `opengrab-cli` / MCP | 已实现；`status` 等本地命令可验证 |
-| Deno | 未安装时 `deno_ok` 为 false，可能影响部分 YouTube 路径 |
-| 代码签名 | 未配置 |
-| 引擎 / 模型 | 不入库；首启或自检按需下载 |
+| Bilibili parse / download | Verified end to end on real downloads |
+| Douyin parse / download | Fallback path verified end to end; the upstream primary path depends on yt-dlp |
+| YouTube | Needs a Cookie or a proxy; full regression still to be accepted |
+| Transcript extraction | Desktop app and CLI are in place; real-URL end-to-end depends on the environment |
+| `opengrab-cli` / MCP | Implemented; local commands such as `status` can be checked |
+| Deno | When it is not installed, `deno_ok` is false, which can affect some YouTube paths |
+| Code signing | Not configured |
+| Engines / models | Not in the repository; downloaded on first launch or during self-check as needed |
 
-## 10. 安全提示
+## 10. Security notes
 
-- 不要将 Cookie、`.env`、`tasks.db`、引擎目录或 whisper 模型提交到 Git
-- 仅下载你有权获取的内容；遵守各站点服务条款与当地法律
-- Issue / PR 中请打码密钥与个人数据
+- Do not commit Cookies, `.env`, `tasks.db`, the engine directory, or whisper models to Git
+- Download only content you have the right to obtain; follow each site's terms of service and local law
+- Redact secrets and personal data in issues and pull requests
 
-## 11. 文档索引
+## 11. Documentation index
 
-| 文件 | 说明 |
+| File | Description |
 | --- | --- |
-| `README.md` | 本说明 |
-| `RELEASE-NOTES.md` | 发布说明草稿 |
-| `THIRDPARTY-NOTICES.md` | 第三方许可证清单 |
-| `skills/opengrab/SKILL.md` | `opengrab-cli` / MCP 调用说明 |
-| `.github/workflows/windows.yml` | Windows 构建工作流 |
+| `README.md` | This document |
+| `RELEASE-NOTES.md` | Draft release notes |
+| `THIRDPARTY-NOTICES.md` | Third-party license inventory |
+| `skills/opengrab/SKILL.md` | `opengrab-cli` / MCP usage |
+| `.github/workflows/windows.yml` | Windows build workflow |

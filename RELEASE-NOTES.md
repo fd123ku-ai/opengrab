@@ -1,23 +1,23 @@
-# 发布说明（草稿）
+# Release notes (draft)
 
-> 2026-10-02 起本项目仅发布 Windows 桌面端；安卓 APK 不再随本项目发布（安卓代码已移出本仓库，不再随本项目发布）。
+> Starting 2026-10-02 this project publishes the Windows desktop app only. Android APKs are no longer released with this project (the Android code has been moved out of this repository and is no longer published with this project).
 
-## v0.1.0（首个公开测试版，待定名后发布）
+## v0.1.0 (first public test build; the name is still to be decided before release)
 
-### 概览
-首个可用的公开版本：Windows 安装包。
+### Overview
+The first usable public release: a Windows installer.
 
 ### Windows
-- 粘贴链接 / 抖音分享文本 → 解析预览 → 选清晰度 → 下载
-- 支持站点：B 站、抖音（实测通过率以本机实测为准）；YouTube 需代理，待验证
-- 首次启动自动下载 yt-dlp 与 FFmpeg（SHA2-256 校验），无需命令行操作
-- Cookie：抖音游客 Cookie 一键生成；cookies.txt 导入（DPAPI 加密存储）
-- 引擎应用内更新（多镜像）与回滚；日志导出
+- Paste a link or Douyin share text → parse preview → choose quality → download
+- Supported sites: Bilibili and Douyin (the measured pass rate is whatever you observe on your own machine); YouTube needs a proxy and is still unverified
+- First launch downloads yt-dlp and FFmpeg automatically (SHA2-256 checked); no command-line steps
+- Cookies: one-click generation of a Douyin guest Cookie; `cookies.txt` import (stored encrypted with DPAPI)
+- In-app engine updates (multiple mirrors) and rollback; log export
 
-### 已知限制
-- 软件名称与图标为占位（图标与品牌细节可后续调整）
-- Windows 包未做代码签名，首次运行可能有 SmartScreen 提示（校验 SHA2-256 后运行；代码签名待配置）
-- YouTube 相关验证项状态见 项目状态说明（YouTube 需代理，待完整回归）
+### Known limitations
+- The application name and icon are placeholders (the icon and brand details can be adjusted later)
+- The Windows package is not code-signed, so the first run may show a SmartScreen warning (check SHA2-256, then run; code signing is still to be configured)
+- YouTube verification status is in the project status notes (YouTube needs a proxy; a full regression is still pending)
 
-### 校验
-每个 Release 附 `release-sha256.txt`，发布后请核对哈希再安装。
+### Checksums
+Each release includes `release-sha256.txt`. After publication, check the hash before installing.
