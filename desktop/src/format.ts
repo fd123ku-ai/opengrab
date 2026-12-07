@@ -1,4 +1,5 @@
 /** 展示辅助：时长/体积/速度的人性化格式（纯函数，集中一处便于复用） */
+import { i18n } from "./i18n/index.ts";
 
 export function formatDuration(sec: number | null | undefined): string {
   if (sec == null || !Number.isFinite(sec)) return "—";
@@ -32,6 +33,8 @@ export function formatEta(sec: number | null | undefined): string {
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  if (h > 0) return `${h} 小时 ${m} 分`;
-  return m > 0 ? `${m} 分 ${s} 秒` : `${s} 秒`;
+  if (h > 0) return i18n.t("format.etaHoursMinutes", { h, m });
+  return m > 0
+    ? i18n.t("format.etaMinutesSeconds", { m, s })
+    : i18n.t("format.etaSeconds", { s });
 }

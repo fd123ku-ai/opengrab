@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { S } from "./strings";
+import { useTranslation } from "react-i18next";
+import { api, windowApi } from "./api";
+import {
+  changeAppLanguage,
+  getCurrentLanguage,
+  isSupportedLanguage,
+  LANGUAGE_OPTIONS,
+  readStoredLanguage,
+  type SupportedLanguage,
+} from "./i18n";
 import { HomePage } from "./pages/HomePage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -18,6 +27,7 @@ const NAV: ReadonlyArray<{ page: Page; Icon: (props: IconProps) => React.ReactEl
 ];
 
 export function App(): React.ReactElement {
+  const { t, i18n } = useTranslation();
   const [page, setPage] = useState<Page>("home");
   const [agreed, setAgreed] = useState<boolean>(() => localStorage.getItem("disclaimer_agreed") === "1");
 
@@ -25,6 +35,34 @@ export function App(): React.ReactElement {
     startEventBridge();
     startTranscriptEventBridge();
   }, []);
+
+  // 启动时与后端 SQLite 的 language 设置同步，并更新原生窗口标题
+  useEffect(() => {
+    void windowApi.setTitle(t("app.windowTitle")).catch(() => {});
+    void api
+      .getSettings()
+      .then((rows) => {
+        const backendLang = rows.find(([k]) => k === "language")?.[1];
+        if (isSupportedLanguage(backendLang)) {
+          if (backendLang !== getCurrentLanguage()) {
+            void changeAppLanguage(backendLang, { setWindowTitle: windowApi.setTitle });
+          }
+          return;
+        }
+        const stored = readStoredLanguage();
+        if (stored) {
+          void api.setSetting("language", stored).catch(() => {});
+        }
+      })
+      .catch(() => {
+        /* 设置读取失败时沿用 localStorage / 默认简体中文 */
+      });
+  }, []);
+
+  // 每次语言变化同步窗口标题
+  useEffect(() => {
+    void windowApi.setTitle(t("app.windowTitle")).catch(() => {});
+  }, [i18n.resolvedLanguage, t]);
 
   return (
     <div className="app">
@@ -42,11 +80,11 @@ export function App(): React.ReactElement {
                 onClick={() => setPage(p)}
               >
                 <Icon size={17} />
-                <span>{S.nav[p]}</span>
+                <span>{t(`nav.${p}`)}</span>
               </button>
             ))}
           </nav>
-          <div className="sidebar-foot">{`v${__APP_VERSION__} · 开源软件`}</div>
+          <div className="sidebar-foot">{t("app.sidebarFoot", { version: __APP_VERSION__ })}</div>
         </aside>
         <main className="content">
           {page === "home" && <HomePage />}
@@ -60,14 +98,24 @@ export function App(): React.ReactElement {
 }
 
 function DisclaimerModal({ onAgree }: { onAgree: () => void }): React.ReactElement {
+  const { t } = useTranslation();
+  const currentLang = getCurrentLanguage();
   // 初次挂载聚焦确认按钮；Tab 循环限制在弹窗内（免责声明必须显式确认）
   const agreeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     agreeRef.current?.focus();
   }, []);
+
+  const switchLang = (lang: SupportedLanguage): void => {
+    void changeAppLanguage(lang, {
+      setWindowTitle: windowApi.setTitle,
+      persistSetting: (next) => api.setSetting("language", next).catch(() => {}),
+    });
+  };
+
   const trapTab = (e: React.KeyboardEvent): void => {
     if (e.key !== "Tab") return;
-    const focusables = e.currentTarget.querySelectorAll<HTMLElement>("button, input, [tabindex]:not([tabindex='-1'])");
+    const focusables = e.currentTarget.querySelectorAll<HTMLElement>("button, input, select, [tabindex]:not([tabindex='-1'])");
     if (focusables.length === 0) return;
     const first = focusables[0]!;
     const last = focusables[focusables.length - 1]!;
@@ -79,16 +127,34 @@ function DisclaimerModal({ onAgree }: { onAgree: () => void }): React.ReactEleme
       first.focus();
     }
   };
+
+  const bodyLines = t("disclaimer.body", { returnObjects: true }) as string[];
+
   return (
-    <div className="modal-mask" role="dialog" aria-modal="true" aria-label={S.disclaimer.title} onKeyDown={trapTab}>
+    <div className="modal-mask" role="dialog" aria-modal="true" aria-label={t("disclaimer.title")} onKeyDown={trapTab}>
       <div className="modal">
-        <h2>{S.disclaimer.title}</h2>
+        <div className="modal-head">
+          <h2>{t("disclaimer.title")}</h2>
+          <div className="modal-lang-switch" role="group" aria-label={t("settings.language")}>
+            {LANGUAGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.code}
+                type="button"
+                className={`lang-pill ${currentLang === opt.code ? "active" : ""}`}
+                aria-pressed={currentLang === opt.code}
+                onClick={() => switchLang(opt.code)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <ul>
-          {S.disclaimer.body.map((line, i) => (
+          {bodyLines.map((line, i) => (
             <li key={i}>{line}</li>
           ))}
         </ul>
-        <button ref={agreeRef} className="primary" onClick={onAgree}>{S.disclaimer.agree}</button>
+        <button ref={agreeRef} className="primary" onClick={onAgree}>{t("disclaimer.agree")}</button>
       </div>
     </div>
   );

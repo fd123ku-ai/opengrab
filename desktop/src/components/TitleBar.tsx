@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { isTauri, windowApi } from "../api";
-import { S } from "../strings";
 import { IconPlay, IconWinClose, IconWinMaximize, IconWinMinimize, IconWinRestore } from "../icons";
 
 /**
@@ -8,6 +8,7 @@ import { IconPlay, IconWinClose, IconWinMaximize, IconWinMinimize, IconWinRestor
  * 拖拽与双击最大化由 Tauri 的 data-tauri-drag-region 处理（窗口按钮不在该区域上）。
  */
 export function TitleBar(): React.ReactElement {
+  const { t } = useTranslation();
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -36,15 +37,15 @@ export function TitleBar(): React.ReactElement {
         <span className="titlebar-mark" aria-hidden>
           <IconPlay size={11} />
         </span>
-        <span className="titlebar-name">{S.appName}</span>
+        <span className="titlebar-name">{t("app.name")}</span>
       </div>
 
       <div className="titlebar-controls">
         <button
           type="button"
           className="win-btn"
-          title={S.window.minimize}
-          aria-label={S.window.minimize}
+          title={t("window.minimize")}
+          aria-label={t("window.minimize")}
           onClick={() => void windowApi.minimize()}
         >
           <IconWinMinimize />
@@ -52,8 +53,8 @@ export function TitleBar(): React.ReactElement {
         <button
           type="button"
           className="win-btn"
-          title={maximized ? S.window.restore : S.window.maximize}
-          aria-label={maximized ? S.window.restore : S.window.maximize}
+          title={maximized ? t("window.restore") : t("window.maximize")}
+          aria-label={maximized ? t("window.restore") : t("window.maximize")}
           onClick={() => void windowApi.toggleMaximize()}
         >
           {maximized ? <IconWinRestore /> : <IconWinMaximize />}
@@ -61,8 +62,8 @@ export function TitleBar(): React.ReactElement {
         <button
           type="button"
           className="win-btn win-btn-close"
-          title={S.window.close}
-          aria-label={S.window.close}
+          title={t("window.close")}
+          aria-label={t("window.close")}
           onClick={() => void windowApi.close()}
         >
           <IconWinClose />

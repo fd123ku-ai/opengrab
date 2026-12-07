@@ -5,7 +5,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { newLiveTranscript, reduceTranscriptEvent, seedFromTask } from "../src/transcript-state.ts";
-import { S } from "../src/strings.ts";
+import zhCN from "../src/i18n/locales/zh-CN.json" with { type: "json" };
+import enUS from "../src/i18n/locales/en-US.json" with { type: "json" };
 import type { TranscriptTask } from "../src/types.ts";
 
 test("阶段事件进入 running 并更新阶段", () => {
@@ -180,7 +181,7 @@ test("运行中轮询同步不清空进度；终态同步归位", () => {
   assert.equal(done.txtPath, "a.txt");
 });
 
-test("所有阶段都有中文展示文案（界面不显示技术词）", () => {
+test("所有阶段都有中英文展示文案（界面不显示技术词）", () => {
   const stages = [
     "checking_subtitle",
     "downloading_subtitle",
@@ -192,12 +193,17 @@ test("所有阶段都有中文展示文案（界面不显示技术词）", () =>
     "failed",
     "canceled",
   ] as const;
-  for (const s of stages) {
-    assert.ok(S.transcript.stageNames[s], `缺少阶段文案: ${s}`);
-  }
-  // 不得出现技术词（whisper.cpp / PCM / GGML 等只进日志）
-  const allText = Object.values(S.transcript.stageNames).join("");
-  for (const word of ["whisper", "PCM", "GGML", "yt-dlp"]) {
-    assert.ok(!allText.toLowerCase().includes(word.toLowerCase()), `阶段文案不得出现技术词 ${word}`);
+  for (const [lang, locale] of [
+    ["zh-CN", zhCN],
+    ["en-US", enUS],
+  ] as const) {
+    for (const s of stages) {
+      assert.ok(locale.transcript.stageNames[s], `[${lang}] 缺少阶段文案: ${s}`);
+    }
+    // 不得出现技术词（whisper.cpp / PCM / GGML 等只进日志）
+    const allText = Object.values(locale.transcript.stageNames).join(" ");
+    for (const word of ["whisper", "PCM", "GGML", "yt-dlp"]) {
+      assert.ok(!allText.toLowerCase().includes(word.toLowerCase()), `[${lang}] 阶段文案不得出现技术词 ${word}`);
+    }
   }
 });

@@ -164,6 +164,15 @@ export interface NewTranscriptInput {
   duration: number | null;
 }
 
+export interface NewLocalTranscriptInput {
+  file_path: string;
+}
+
+export interface PickedLocalFile {
+  path: string;
+  name: string;
+}
+
 /** 文案任务事件（transcript://state / transcript://progress） */
 export type TranscriptEvent =
   | { kind: "stage"; id: string; stage: TranscriptStage }

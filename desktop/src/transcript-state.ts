@@ -12,6 +12,8 @@ import type { TaskState, TranscriptEvent, TranscriptTask } from "./types";
 
 export interface LiveTranscript {
   id: string;
+  title: string | null;
+  site: string | null;
   state: TaskState;
   stage: string | null;
   percent: number | null;
@@ -25,9 +27,11 @@ export interface LiveTranscript {
 }
 
 /** 空条目工厂 */
-export function newLiveTranscript(id: string): LiveTranscript {
+export function newLiveTranscript(id: string, meta?: { title?: string | null; site?: string | null }): LiveTranscript {
   return {
     id,
+    title: meta?.title ?? null,
+    site: meta?.site ?? null,
     state: "pending",
     stage: null,
     percent: null,
@@ -95,6 +99,8 @@ export function seedFromTask(map: Map<string, LiveTranscript>, t: TranscriptTask
   const prev = map.get(t.id) ?? newLiveTranscript(t.id);
   const next: LiveTranscript = {
     ...prev,
+    title: t.title ?? prev.title,
+    site: t.site ?? prev.site,
     state: t.state,
     stage: t.stage ?? prev.stage,
     source: t.source ?? prev.source,

@@ -155,7 +155,7 @@ pub async fn delete_task(state: State<'_, AppState>, id: String, with_file: Opti
 #[tauri::command]
 pub async fn get_settings(state: State<'_, AppState>) -> Result<Vec<(String, String)>, AppError> {
     // 返回已知的可展示设置键（不包含引擎覆盖等内部键）
-    let keys = ["save_dir", "proxy", "limit_rate", "audio_format", "theme", "clipboard_detect"];
+    let keys = ["save_dir", "proxy", "limit_rate", "audio_format", "theme", "clipboard_detect", "language"];
     let mut out = Vec::new();
     for k in keys {
         out.push((k.to_string(), state.db.get_setting(k)?.unwrap_or_default()));
@@ -166,7 +166,7 @@ pub async fn get_settings(state: State<'_, AppState>) -> Result<Vec<(String, Str
 #[tauri::command]
 pub async fn set_setting(state: State<'_, AppState>, key: String, value: String) -> Result<(), AppError> {
     // 白名单键，防止前端塞内部键
-    const ALLOWED: &[&str] = &["save_dir", "proxy", "limit_rate", "audio_format", "theme", "clipboard_detect"];
+    const ALLOWED: &[&str] = &["save_dir", "proxy", "limit_rate", "audio_format", "theme", "clipboard_detect", "language"];
     if !ALLOWED.contains(&key.as_str()) {
         return Err(AppError::new(ErrorCode::Unknown, "不支持的设置项", format!("key={key}")));
     }
@@ -248,6 +248,7 @@ pub async fn dev_setup_engine(state: State<'_, AppState>) -> Result<String, AppE
 pub async fn engine_repair(state: State<'_, AppState>) -> Result<crate::engine::SelfCheckReport, AppError> {
     let dir = engine_dir(&state);
     let proxy = state.db.get_setting("proxy")?.filter(|s| !s.is_empty());
+    let is_en = is_english_setting(&state.db);
     let updater = crate::updater::Updater::new(dir.clone(), proxy);
     let mut notes: Vec<String> = Vec::new();
 
@@ -262,7 +263,11 @@ pub async fn engine_repair(state: State<'_, AppState>) -> Result<crate::engine::
     if !ytdlp_ok {
         let prog = dir.join("yt-dlp.exe");
         let v = updater.update(&prog, &[]).await?;
-        notes.push(format!("yt-dlp 已安装 {v}（重启应用后生效）"));
+        notes.push(if is_en {
+            format!("yt-dlp {v} installed (takes effect after restart)")
+        } else {
+            format!("yt-dlp 已安装 {v}（重启应用后生效）")
+        });
     }
 
     // ffmpeg：目录缺失或不可执行时安装
@@ -273,7 +278,11 @@ pub async fn engine_repair(state: State<'_, AppState>) -> Result<crate::engine::
     );
     if !ffmpeg_ok {
         let d = updater.install_ffmpeg().await?;
-        notes.push(format!("FFmpeg 已安装到 {}", d.display()));
+        notes.push(if is_en {
+            format!("FFmpeg installed to {}", d.display())
+        } else {
+            format!("FFmpeg 已安装到 {}", d.display())
+        });
     }
 
     // deno（YouTube 解析所需 JS 运行时，engine-manifest js_runtime 节）：缺失或不可执行时安装
@@ -284,10 +293,18 @@ pub async fn engine_repair(state: State<'_, AppState>) -> Result<crate::engine::
     );
     if !deno_ok {
         let p = updater.install_deno().await?;
-        notes.push(format!("Deno（YouTube 运行时）已安装到 {}", p.display()));
+        notes.push(if is_en {
+            format!("Deno (YouTube runtime) installed to {}", p.display())
+        } else {
+            format!("Deno（YouTube 运行时）已安装到 {}", p.display())
+        });
     }
     if notes.is_empty() {
-        notes.push("组件均正常，无需修复".into());
+        notes.push(if is_en {
+            "All components are healthy; no repair needed.".into()
+        } else {
+            "组件均正常，无需修复".into()
+        });
     }
 
     // 修复后实测回填真实状态（此前硬编码 ytdlp_version: None 会让 UI 显示「yt-dlp: 不可用」误报）。
@@ -305,8 +322,17 @@ pub async fn engine_repair(state: State<'_, AppState>) -> Result<crate::engine::
         report.engine_path = current.engine_path;
     }
     report.ffmpeg_ok = report.ffmpeg_ok || current.ffmpeg_ok;
-    report.message = notes.join("；");
+    report.message = notes.join(if is_en { "; " } else { "；" });
     Ok(report)
+}
+
+fn is_english_setting(db: &crate::db::Db) -> bool {
+    db.get_setting("language")
+        .ok()
+        .flatten()
+        .as_deref()
+        .map(|s| s.eq_ignore_ascii_case("en-US") || s.eq_ignore_ascii_case("en"))
+        .unwrap_or(false)
 }
 
 /// 导出日志（F-44）
@@ -580,11 +606,19 @@ pub struct PickedLocalFile {
 
 /// 弹出系统原生文件选择对话框，选择一个本地视频或音频文件（用户取消返回 None）
 #[tauri::command]
-pub async fn pick_local_video_file(window: tauri::Window) -> Result<Option<PickedLocalFile>, AppError> {
+pub async fn pick_local_video_file(
+    state: State<'_, AppState>,
+    window: tauri::Window,
+    lang: Option<String>,
+) -> Result<Option<PickedLocalFile>, AppError> {
+    let is_en = lang
+        .as_deref()
+        .map(|s| s.eq_ignore_ascii_case("en-US") || s.eq_ignore_ascii_case("en"))
+        .unwrap_or_else(|| is_english_setting(&state.db));
     #[cfg(target_os = "windows")]
     {
         let owner_raw: isize = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
-        let picked = tokio::task::spawn_blocking(move || shell_pick_video_file(owner_raw))
+        let picked = tokio::task::spawn_blocking(move || shell_pick_video_file(owner_raw, is_en))
             .await
             .map_err(|e| AppError::new(ErrorCode::Unknown, "文件选择对话框异常", e.to_string()))??;
         Ok(picked.map(|path| {
@@ -597,14 +631,14 @@ pub async fn pick_local_video_file(window: tauri::Window) -> Result<Option<Picke
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = window;
+        let _ = (window, is_en);
         Err(AppError::new(ErrorCode::Unsupported, "当前平台暂不支持选择本地文件", "non-windows"))
     }
 }
 
 /// Windows 原生 IFileOpenDialog：支持视频/音频格式过滤，取消返回 Ok(None)
 #[cfg(target_os = "windows")]
-fn shell_pick_video_file(owner_raw: isize) -> Result<Option<String>, AppError> {
+fn shell_pick_video_file(owner_raw: isize, is_en: bool) -> Result<Option<String>, AppError> {
     use std::os::windows::ffi::OsStrExt;
     use windows::core::{PCWSTR, HRESULT};
     use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
@@ -629,12 +663,12 @@ fn shell_pick_video_file(owner_raw: isize) -> Result<Option<String>, AppError> {
         let dialog: IFileOpenDialog = unsafe { CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER) }
             .map_err(|e| AppError::new(ErrorCode::Unknown, "无法打开文件选择框", e.to_string()))?;
 
-        let title = to_wide("选择本地视频或音频文件");
-        let name_media = to_wide("视频与音频文件");
+        let title = to_wide(if is_en { "Select a Local Video or Audio File" } else { "选择本地视频或音频文件" });
+        let name_media = to_wide(if is_en { "Video & Audio Files" } else { "视频与音频文件" });
         let spec_media = to_wide(
             "*.mp4;*.mkv;*.mov;*.webm;*.flv;*.avi;*.m4v;*.wmv;*.ts;*.mpg;*.mpeg;*.mp3;*.m4a;*.wav;*.flac;*.aac;*.ogg",
         );
-        let name_all = to_wide("所有文件");
+        let name_all = to_wide(if is_en { "All Files" } else { "所有文件" });
         let spec_all = to_wide("*.*");
         let filters = [
             COMDLG_FILTERSPEC {

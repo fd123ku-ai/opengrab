@@ -29,10 +29,18 @@ export function applyTranscriptEvent(ev: TranscriptEvent): void {
   emitChange();
 }
 
-/** 入队成功后种子化（事件到达前卡片显示「等待中」） */
-export function seedTranscript(id: string): void {
-  if (!live.has(id)) {
-    live.set(id, newLiveTranscript(id));
+/** 入队成功后种子化（事件到达前卡片显示「等待中」，同时带入标题/来源标记） */
+export function seedTranscript(id: string, meta?: { title?: string | null; site?: string | null }): void {
+  const existing = live.get(id);
+  if (!existing) {
+    live.set(id, newLiveTranscript(id, meta));
+    emitChange();
+  } else if (meta && ((meta.title && !existing.title) || (meta.site && !existing.site))) {
+    live.set(id, {
+      ...existing,
+      title: existing.title ?? meta.title ?? null,
+      site: existing.site ?? meta.site ?? null,
+    });
     emitChange();
   }
 }

@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "../api";
-import { S } from "../strings";
 import { errText } from "../errors";
+import { getCurrentLanguage } from "../i18n";
 import { normalizeCoverUrl } from "../covers";
 import { formatBytes, formatDuration } from "../format";
-import { IconBolt, IconClock, IconDb, IconLink, IconMusic, IconPaste, IconText } from "../icons";
+import { IconBolt, IconClock, IconDb, IconFolder, IconLink, IconMusic, IconPaste, IconText } from "../icons";
 import { QueuePanel } from "../components/QueuePanel";
 import { TranscriptCard } from "../components/TranscriptCard";
 import { seedTranscript, seedTranscriptFromTask } from "../transcript-live";
 import type { AsrStatus, NewTranscriptInput, ProbeResult, VideoFormat } from "../types";
+
+/** 提取文案目标：在线链接 或 本地视频文件 */
+type TranscriptTarget =
+  | { kind: "remote"; input: NewTranscriptInput }
+  | { kind: "local"; file_path: string; title: string };
+
+type PageError =
+  | { kind: "raw"; err: unknown }
+  | { kind: "install"; err: unknown };
 
 /** 默认直接展示的常用清晰度档位；其余收进「更多清晰度」折叠区 */
 const PREFERRED_HEIGHTS = [1080, 720, 480];
@@ -17,9 +27,10 @@ const PREFERRED_HEIGHTS = [1080, 720, 480];
 export type HomeMode = "video" | "audio" | "transcript";
 
 export function HomePage(): React.ReactElement {
+  const { t } = useTranslation();
   const [input, setInput] = useState("");
   const [probing, setProbing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PageError | null>(null);
   const [preview, setPreview] = useState<ProbeResult | null>(null);
   const [chosenFormat, setChosenFormat] = useState<string | null>(null);
   const [mode, setMode] = useState<HomeMode>("video");
@@ -35,11 +46,13 @@ export function HomePage(): React.ReactElement {
   const inputRef = useRef("");
   inputRef.current = input;
 
-  // —— 提取文案（v1.1） ——
+  // —— 提取文案（v1.1 + 本地视频） ——
   const [transcriptId, setTranscriptId] = useState<string | null>(null);
   const [transcriptBusy, setTranscriptBusy] = useState(false);
-  // 待安装组件后继续的入队参数（弹窗确认后使用）
-  const [pendingInstall, setPendingInstall] = useState<NewTranscriptInput | null>(null);
+  // 记录最近一次提交的提取目标（支持在线与本地重试）
+  const lastTranscriptTarget = useRef<TranscriptTarget | null>(null);
+  // 待安装组件后继续的入队目标（弹窗确认后使用）
+  const [pendingInstall, setPendingInstall] = useState<TranscriptTarget | null>(null);
   const [installInfo, setInstallInfo] = useState<AsrStatus | null>(null);
   const [installing, setInstalling] = useState(false);
 
@@ -48,10 +61,10 @@ export function HomePage(): React.ReactElement {
     void api
       .transcriptListRecent(1)
       .then((rows) => {
-        const t = rows[0];
-        if (t) {
-          seedTranscriptFromTask(t);
-          setTranscriptId(t.id);
+        const row = rows[0];
+        if (row) {
+          seedTranscriptFromTask(row);
+          setTranscriptId(row.id);
         }
       })
       .catch(() => {
@@ -97,7 +110,7 @@ export function HomePage(): React.ReactElement {
         setChosenFormat(null);
       } catch (e) {
         if (seq !== probeSeq.current) return;
-        setError(errText(e));
+        setError({ kind: "raw", err: e });
       } finally {
         if (seq === probeSeq.current) setProbing(false);
       }
@@ -123,26 +136,33 @@ export function HomePage(): React.ReactElement {
       setQueued(true);
       setClipboardHint(false);
     } catch (e) {
-      setError(errText(e));
+      setError({ kind: "raw", err: e });
     } finally {
       creatingRef.current = false;
       setCreating(false);
     }
   }, [preview, chosenFormat, mode]);
 
-  /** 创建文案任务（组件已就绪时直接入队） */
-  const createTranscript = useCallback(async (input: NewTranscriptInput) => {
-    const id = await api.transcriptCreate(input);
-    seedTranscript(id);
-    setTranscriptId(id);
+  /** 创建文案任务（组件已就绪时直接入队；同时支持在线链接与本地视频） */
+  const createTranscript = useCallback(async (target: TranscriptTarget) => {
+    lastTranscriptTarget.current = target;
+    if (target.kind === "local") {
+      const id = await api.transcriptCreateLocal({ file_path: target.file_path });
+      seedTranscript(id, { title: target.title, site: "local" });
+      setTranscriptId(id);
+    } else {
+      const id = await api.transcriptCreate(target.input);
+      seedTranscript(id, { title: target.input.title, site: target.input.site });
+      setTranscriptId(id);
+    }
   }, []);
 
   /**
-   * 点击「提取文案」：先检查本地识别组件；缺失时弹窗确认安装（明确告知体积，
-   * 不静默下载几百 MB 模型），安装完成后继续创建任务。
+   * 点击「提取文案」或选择本地视频：先检查本地识别组件；缺失时弹窗确认安装
+   * （明确告知体积，不静默下载几百 MB 模型），安装完成后继续创建任务。
    */
   const startTranscript = useCallback(
-    async (input: NewTranscriptInput) => {
+    async (target: TranscriptTarget) => {
       if (transcriptBusy) return;
       setTranscriptBusy(true);
       setError(null);
@@ -150,12 +170,12 @@ export function HomePage(): React.ReactElement {
         const status = await api.transcriptComponentStatus();
         if (status.install_required) {
           setInstallInfo(status);
-          setPendingInstall(input);
+          setPendingInstall(target);
           return;
         }
-        await createTranscript(input);
+        await createTranscript(target);
       } catch (e) {
-        setError(errText(e));
+        setError({ kind: "raw", err: e });
       } finally {
         setTranscriptBusy(false);
       }
@@ -163,30 +183,87 @@ export function HomePage(): React.ReactElement {
     [transcriptBusy, createTranscript],
   );
 
+  /** 选择本地视频文件并开始提取字幕 */
+  const pickAndTranscribeLocal = useCallback(async () => {
+    if (transcriptBusy) return;
+    setError(null);
+    try {
+      const picked = await api.pickLocalVideoFile(getCurrentLanguage());
+      if (!picked) return;
+      const title = picked.name.replace(/\.[^.]+$/, "") || picked.name;
+      await startTranscript({ kind: "local", file_path: picked.path, title });
+    } catch (e) {
+      setError({ kind: "raw", err: e });
+    }
+  }, [transcriptBusy, startTranscript]);
+
+  /** 解析当前文案卡片的重试/安装目标（优先最近一次提交，其次从数据库记录还原，最后兜底当前预览） */
+  const resolveRetryTarget = useCallback(async (): Promise<TranscriptTarget | null> => {
+    if (lastTranscriptTarget.current) return lastTranscriptTarget.current;
+    if (transcriptId) {
+      try {
+        const row = await api.transcriptGet(transcriptId);
+        if (row) {
+          if (row.site === "local") {
+            return { kind: "local", file_path: row.url, title: row.title ?? row.url };
+          }
+          return {
+            kind: "remote",
+            input: {
+              url: row.url,
+              site: row.site ?? "other",
+              title: row.title,
+              uploader: row.uploader,
+              duration: row.duration,
+            },
+          };
+        }
+      } catch {
+        /* 还原失败则回退到当前预览 */
+      }
+    }
+    if (preview) {
+      return {
+        kind: "remote",
+        input: {
+          url: preview.url,
+          site: preview.site,
+          title: preview.info.title || null,
+          uploader: preview.info.uploader ?? null,
+          duration: preview.info.duration ?? null,
+        },
+      };
+    }
+    return null;
+  }, [transcriptId, preview]);
+
   const confirmInstall = useCallback(async () => {
-    const input = pendingInstall;
-    if (!input || installing) return;
+    const target = pendingInstall;
+    if (!target || installing) return;
     setInstalling(true);
     setError(null);
     try {
       await api.transcriptInstallComponents();
       setInstallInfo(null);
       setPendingInstall(null);
-      await createTranscript(input);
+      await createTranscript(target);
     } catch (e) {
-      setError(`${S.transcript.installFailed}：${errText(e)}`);
+      setError({ kind: "install", err: e });
     } finally {
       setInstalling(false);
     }
   }, [pendingInstall, installing, createTranscript]);
 
-  const transcriptInput = useCallback(
-    (r: ProbeResult): NewTranscriptInput => ({
-      url: r.url,
-      site: r.site,
-      title: r.info.title || null,
-      uploader: r.info.uploader ?? null,
-      duration: r.info.duration ?? null,
+  const transcriptTargetFromPreview = useCallback(
+    (r: ProbeResult): TranscriptTarget => ({
+      kind: "remote",
+      input: {
+        url: r.url,
+        site: r.site,
+        title: r.info.title || null,
+        uploader: r.info.uploader ?? null,
+        duration: r.info.duration ?? null,
+      },
     }),
     [],
   );
@@ -212,20 +289,26 @@ export function HomePage(): React.ReactElement {
     setMode("video");
   }, []);
 
+  const errorText = error
+    ? error.kind === "install"
+      ? t("transcript.installFailedWithReason", { reason: errText(error.err) })
+      : errText(error.err)
+    : null;
+
   return (
     <div className="home-shell">
       <div className="page home-page home-main">
         <header className="home-head">
-          <h1>{S.home.title}</h1>
-          <p className="sub">{S.home.subtitle}</p>
+          <h1>{t("home.title")}</h1>
+          <p className="sub">{t("home.subtitle")}</p>
         </header>
 
         <div className="url-row">
           <div className="url-field">
             <IconLink size={16} />
             <input
-              aria-label={S.home.placeholder}
-              placeholder={S.home.placeholder}
+              aria-label={t("home.placeholder")}
+              placeholder={t("home.placeholder")}
               value={input}
               onChange={(e) => { setInput(e.target.value); setClipboardHint(false); }}
               onKeyDown={(e) => { if (e.key === "Enter" && !probing) void doProbe(input); }}
@@ -233,26 +316,42 @@ export function HomePage(): React.ReactElement {
             />
             <button type="button" className="paste-btn" onClick={() => void pasteFromClipboard()}>
               <IconPaste size={15} />
-              {S.home.pasteLink}
+              {t("home.pasteLink")}
             </button>
           </div>
           <button type="button" className="primary probe-btn" disabled={probing || !input.trim()} onClick={() => void doProbe(input)}>
             <IconBolt size={15} />
-            {probing ? S.home.probing : S.home.probe}
+            {probing ? t("home.probing") : t("home.probe")}
+          </button>
+        </div>
+
+        <div className="local-tr-row">
+          <div className="local-tr-hint">
+            <IconText size={15} />
+            <span>{t("home.localTranscriptHint")}</span>
+          </div>
+          <button
+            type="button"
+            className="ghost local-tr-btn"
+            disabled={transcriptBusy}
+            onClick={() => void pickAndTranscribeLocal()}
+          >
+            <IconFolder size={15} />
+            {transcriptBusy ? t("transcript.starting") : t("home.localTranscriptBtn")}
           </button>
         </div>
 
         {clipboardHint && (
           <div className="hint-row">
-            <span>{S.home.clipboardHint}</span>
-            <button onClick={() => { const t = lastChecked.current; setInput(t); void doProbe(t); setClipboardHint(false); }}>
-              {S.home.probe}
+            <span>{t("home.clipboardHint")}</span>
+            <button onClick={() => { const text = lastChecked.current; setInput(text); void doProbe(text); setClipboardHint(false); }}>
+              {t("home.probe")}
             </button>
           </div>
         )}
 
-        {error && <div className="error-box">{error}</div>}
-        {queued && <div className="ok-box">{S.home.queuedBanner}</div>}
+        {errorText && <div className="error-box">{errorText}</div>}
+        {queued && <div className="ok-box">{t("home.queuedBanner")}</div>}
 
         {preview && (
           // key 随预览 URL 变化强制重挂载：上一次播放列表的勾选/已入队/折叠状态不得残留到下一次解析
@@ -265,7 +364,7 @@ export function HomePage(): React.ReactElement {
             mode={mode}
             onMode={setMode}
             onDownload={() => void doDownload()}
-            onTranscript={() => void startTranscript(transcriptInput(preview))}
+            onTranscript={() => void startTranscript(transcriptTargetFromPreview(preview))}
             transcriptBusy={transcriptBusy}
             queued={queued}
             creating={creating}
@@ -276,16 +375,25 @@ export function HomePage(): React.ReactElement {
           <TranscriptCard
             id={transcriptId}
             onRetry={() => {
-              // 用最近一次提交的预览参数重试；预览已被替换时以当前预览为准
-              const input = preview ? transcriptInput(preview) : null;
-              if (input) void startTranscript(input);
+              void resolveRetryTarget().then((target) => {
+                if (target) void startTranscript(target);
+              });
             }}
             onInstall={() => {
-              const input = preview ? transcriptInput(preview) : null;
-              if (input) {
-                setPendingInstall(input);
-                setInstallInfo({ whisper_ok: false, whisper_version: null, model_key: "", model_ok: false, model_size_bytes: 0, model_path: "", install_required: true });
-              }
+              void resolveRetryTarget().then((target) => {
+                if (target) {
+                  setPendingInstall(target);
+                  setInstallInfo({
+                    whisper_ok: false,
+                    whisper_version: null,
+                    model_key: "",
+                    model_ok: false,
+                    model_size_bytes: 0,
+                    model_path: "",
+                    install_required: true,
+                  });
+                }
+              });
             }}
           />
         )}
@@ -313,18 +421,19 @@ function InstallModal(props: {
   onConfirm: () => void;
   onCancel: () => void;
 }): React.ReactElement {
+  const { t } = useTranslation();
   const { size, busy, onConfirm, onCancel } = props;
-  const sizeText = size > 0 ? formatBytes(size) : "约 550 MB";
+  const sizeText = size > 0 ? formatBytes(size) : t("transcript.defaultInstallSize");
   return (
-    <div className="modal-mask" role="dialog" aria-modal="true" aria-label={S.transcript.installTitle}>
+    <div className="modal-mask" role="dialog" aria-modal="true" aria-label={t("transcript.installTitle")}>
       <div className="modal">
-        <h2>{S.transcript.installTitle}</h2>
-        <p>{S.transcript.installBody.replace("{size}", sizeText)}</p>
-        {busy && <p className="muted">{S.transcript.installing}</p>}
+        <h2>{t("transcript.installTitle")}</h2>
+        <p>{t("transcript.installBody", { size: sizeText })}</p>
+        {busy && <p className="muted">{t("transcript.installing")}</p>}
         <div className="modal-actions">
-          <button className="ghost" disabled={busy} onClick={onCancel}>{S.transcript.installCancel}</button>
+          <button className="ghost" disabled={busy} onClick={onCancel}>{t("transcript.installCancel")}</button>
           <button className="primary" disabled={busy} onClick={onConfirm}>
-            {busy ? S.transcript.installing : S.transcript.installConfirm}
+            {busy ? t("transcript.installing") : t("transcript.installConfirm")}
           </button>
         </div>
       </div>
@@ -362,11 +471,12 @@ function PreviewCard(props: {
   queued: boolean;
   creating: boolean;
 }): React.ReactElement {
+  const { t } = useTranslation();
   const { result, formats, chosenFormat, onChoose, mode, onMode, onDownload, onTranscript, transcriptBusy, queued, creating } = props;
   const info = result.info;
   const [selectedEntries, setSelectedEntries] = useState<Set<string>>(new Set());
   const [queuedCount, setQueuedCount] = useState<number | null>(null);
-  const [entryError, setEntryError] = useState<string | null>(null);
+  const [entryError, setEntryError] = useState<{ ok: number; fail: number; err: unknown } | null>(null);
   const [showMore, setShowMore] = useState(false);
   // 批量入队进行中：ref 同步挡住双击（state 在同一帧内可能未刷新）
   const batchBusyRef = useRef(false);
@@ -379,7 +489,7 @@ function PreviewCard(props: {
   const topFormat = formats[0] ?? null;
   const topSize = topFormat?.filesize_approx ?? null;
   const topBadge = topFormat?.height != null ? heightBadge(topFormat.height) : null;
-  const uploaderName = info.uploader ?? S.siteNames[result.site] ?? result.site;
+  const uploaderName = info.uploader ?? t(`site.${result.site}`);
 
   // 常用档（1080P/720P/480P）直接展示，其余收进折叠区；常用档不足时从其余格式按清晰度补足，
   // 避免「只有 4K/2K」这类视频把唯一选项藏进折叠区
@@ -417,7 +527,7 @@ function PreviewCard(props: {
         }
       }
       setQueuedCount(ok);
-      setEntryError(lastErr != null ? S.preview.partialFail.replace("{ok}", String(ok)).replace("{fail}", String(targets.length - ok)).replace("{msg}", errText(lastErr)) : null);
+      setEntryError(lastErr != null ? { ok, fail: targets.length - ok, err: lastErr } : null);
     } finally {
       batchBusyRef.current = false;
       setBatchCreating(false);
@@ -444,7 +554,7 @@ function PreviewCard(props: {
     <section className="preview">
       <div className="preview-card-head">
         <IconLink size={15} />
-        <span>{S.preview.cardTitle}</span>
+        <span>{t("preview.cardTitle")}</span>
       </div>
 
       <div className="preview-head">
@@ -469,22 +579,22 @@ function PreviewCard(props: {
             )}
             {topBadge && <span className="quality-badge">{topBadge}</span>}
           </div>
-          {result.shortLinkExpanded && <p className="muted small-note">{S.home.shortLinkExpanded.replace("{url}", result.url)}</p>}
-          {info.is_playlist && <p className="warn small-note">{S.preview.playlistHint}</p>}
+          {result.shortLinkExpanded && <p className="muted small-note">{t("home.shortLinkExpanded", { url: result.url })}</p>}
+          {info.is_playlist && <p className="warn small-note">{t("preview.playlistHint")}</p>}
         </div>
       </div>
 
       {/* 视频 / 仅音频 / 提取文案模式切换（互斥，不同时展开多套选择器）；播放列表保持既有行为 */}
       {!isPlaylist && (
         <div className="fmt-head">
-          <div className="mode-switch" role="group" aria-label={S.preview.modeLabel}>
+          <div className="mode-switch" role="group" aria-label={t("preview.modeLabel")}>
             <button
               type="button"
               className={`mode-btn ${effectiveMode === "video" ? "active" : ""}`}
               aria-pressed={effectiveMode === "video"}
               onClick={() => onMode("video")}
             >
-              {S.preview.videoMode}
+              {t("preview.videoMode")}
             </button>
             <button
               type="button"
@@ -492,7 +602,7 @@ function PreviewCard(props: {
               aria-pressed={effectiveMode === "audio"}
               onClick={() => onMode("audio")}
             >
-              {S.preview.audioOnlyOption}
+              {t("preview.audioOnlyOption")}
             </button>
             <button
               type="button"
@@ -500,7 +610,7 @@ function PreviewCard(props: {
               aria-pressed={effectiveMode === "transcript"}
               onClick={() => onMode("transcript")}
             >
-              {S.preview.transcriptMode}
+              {t("preview.transcriptMode")}
             </button>
           </div>
         </div>
@@ -510,8 +620,8 @@ function PreviewCard(props: {
         <div className="fmt-area">
           <div className="opt active audio-tile transcript-tile" role="status">
             <IconText size={14} />
-            <span className="opt-label">{S.preview.transcriptMode}</span>
-            <span className="opt-meta">{S.preview.transcriptHint}</span>
+            <span className="opt-label">{t("preview.transcriptMode")}</span>
+            <span className="opt-meta">{t("preview.transcriptHint")}</span>
           </div>
         </div>
       ) : effectiveMode === "audio" && !isPlaylist ? (
@@ -519,14 +629,14 @@ function PreviewCard(props: {
         <div className="fmt-area">
           <div className="opt active audio-tile" role="status">
             <IconMusic size={14} />
-            <span className="opt-label">{S.preview.audioOnlyOption}</span>
-            <span className="opt-meta">{S.preview.audioOnlyMeta}</span>
+            <span className="opt-label">{t("preview.audioOnlyOption")}</span>
+            <span className="opt-meta">{t("preview.audioOnlyMeta")}</span>
           </div>
         </div>
       ) : (
         <div className="fmt-area">
           <div className="fmt-scroll">
-            <div className="fmt-opts" role="radiogroup" aria-label={S.preview.modeLabel}>
+            <div className="fmt-opts" role="radiogroup" aria-label={t("preview.modeLabel")}>
               <label className={`opt ${effectiveMode !== "audio" && chosenFormat === null ? "active" : ""}`}>
                 <input
                   type="radio"
@@ -534,13 +644,13 @@ function PreviewCard(props: {
                   checked={effectiveMode !== "audio" && chosenFormat === null}
                   onChange={() => onChoose(null)}
                 />
-                <span className="opt-label">{S.home.bestQuality}</span>
+                <span className="opt-label">{t("home.bestQuality")}</span>
                 <span className="opt-meta">{topFormat?.ext ? topFormat.ext.toUpperCase() : ""}</span>
               </label>
               {primaryFormats.map(fmtRadio)}
             </div>
             {showMore && more.length > 0 && (
-              <div className="fmt-opts" role="radiogroup" aria-label={S.preview.moreFormats.replace("{n}", String(more.length))}>
+              <div className="fmt-opts" role="radiogroup" aria-label={t("preview.moreFormats", { n: more.length })}>
                 {more.map(fmtRadio)}
               </div>
             )}
@@ -548,8 +658,8 @@ function PreviewCard(props: {
           {more.length > 0 && (
             <button type="button" className="more-btn" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
               {showMore
-                ? S.preview.fewerFormats
-                : S.preview.moreFormats.replace("{n}", String(more.length))}
+                ? t("preview.fewerFormats")
+                : t("preview.moreFormats", { n: more.length })}
             </button>
           )}
         </div>
@@ -557,7 +667,7 @@ function PreviewCard(props: {
 
       {isPlaylist && (
         <>
-          <h3 className="entry-head">{S.preview.entryCount.replace("{n}", String(entries.length))}</h3>
+          <h3 className="entry-head">{t("preview.entryCount", { n: entries.length })}</h3>
           <div className="entry-list">
             {entries.map((e, i) => {
               const key = entryKey(e);
@@ -591,20 +701,28 @@ function PreviewCard(props: {
             onClick={() => void downloadEntries()}
           >
             {queuedCount != null
-              ? S.preview.addedN.replace("{n}", String(queuedCount))
-              : S.preview.downloadSelected.replace("{n}", String(selectedEntries.size))}
+              ? t("preview.addedN", { n: queuedCount })
+              : t("preview.downloadSelected", { n: selectedEntries.size })}
           </button>
         ) : effectiveMode === "transcript" ? (
           <button className="primary big dl-btn" disabled={transcriptBusy} onClick={onTranscript}>
             <IconText size={15} />
-            {transcriptBusy ? S.transcript.starting : S.transcript.start}
+            {transcriptBusy ? t("transcript.starting") : t("transcript.start")}
           </button>
         ) : (
           <button className="primary big dl-btn" disabled={queued || creating} onClick={onDownload}>
-            {queued ? S.home.queuedDone : S.home.downloadNow}
+            {queued ? t("home.queuedDone") : t("home.downloadNow")}
           </button>
         )}
-        {entryError && <div className="error-box">{entryError}</div>}
+        {entryError && (
+          <div className="error-box">
+            {t("preview.partialFail", {
+              ok: entryError.ok,
+              fail: entryError.fail,
+              msg: errText(entryError.err),
+            })}
+          </div>
+        )}
       </div>
     </section>
   );

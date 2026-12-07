@@ -4,7 +4,18 @@
  * 前端不直接接触文件系统与子进程，只经本模块调用（AGENTS.md）。
  */
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
-import type { AsrStatus, NewTaskInput, NewTranscriptInput, ProbeResult, SelfCheckReport, Task, TranscriptTask, UpdateCheck } from "./types";
+import type {
+  AsrStatus,
+  NewLocalTranscriptInput,
+  NewTaskInput,
+  NewTranscriptInput,
+  PickedLocalFile,
+  ProbeResult,
+  SelfCheckReport,
+  Task,
+  TranscriptTask,
+  UpdateCheck,
+} from "./types";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -45,6 +56,9 @@ export const api = {
   revealFile: (path: string) => invoke<void>("reveal_file", { path }),
   // —— 提取文案（v1.1） ——
   transcriptCreate: (newTask: NewTranscriptInput) => invoke<string>("transcript_create", { new: newTask }),
+  transcriptCreateLocal: (newTask: NewLocalTranscriptInput) =>
+    invoke<string>("transcript_create_local", { new: newTask }),
+  pickLocalVideoFile: (lang?: string) => invoke<PickedLocalFile | null>("pick_local_video_file", lang ? { lang } : {}),
   transcriptCancel: (id: string) => invoke<void>("transcript_cancel", { id }),
   transcriptGet: (id: string) => invoke<TranscriptTask | null>("transcript_get", { id }),
   transcriptListRecent: (limit: number) => invoke<TranscriptTask[]>("transcript_list_recent", { limit }),
@@ -74,6 +88,10 @@ export const windowApi = {
   async isMaximized(): Promise<boolean> {
     const w = await currentWindow();
     return w ? await w.isMaximized() : false;
+  },
+  async setTitle(title: string): Promise<void> {
+    const w = await currentWindow();
+    if (w) await w.setTitle(title);
   },
   /** 订阅窗口尺寸变化（最大化/还原），返回取消订阅函数 */
   async onResized(cb: () => void): Promise<() => void> {
@@ -259,6 +277,33 @@ function delay(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+const MOCK_SETTINGS_KEY = "opengrab_mock_settings";
+
+function readMockSettings(): Record<string, string> {
+  try {
+    if (typeof localStorage === "undefined") return {};
+    const raw = localStorage.getItem(MOCK_SETTINGS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, string>;
+    }
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
+function writeMockSettings(data: Record<string, string>): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(MOCK_SETTINGS_KEY, JSON.stringify(data));
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 async function mockInvoke<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
   await delay(150);
   switch (cmd) {
@@ -321,26 +366,42 @@ async function mockInvoke<T>(cmd: string, args: Record<string, unknown>): Promis
       const rows = includeAll ? mockTasks : mockTasks.filter((t) => ["pending", "running", "paused"].includes(t.state));
       return [...rows] as T;
     }
-    case "get_settings":
-      return [
-        ["save_dir", "D:\\Downloads"],
-        ["proxy", ""],
-        ["limit_rate", ""],
-        ["audio_format", "m4a"],
-        ["theme", "dark"],
-      ] as T;
+    case "get_settings": {
+      const defaults: Record<string, string> = {
+        save_dir: "D:\\Downloads",
+        proxy: "",
+        limit_rate: "",
+        audio_format: "m4a",
+        theme: "dark",
+        clipboard_detect: "1",
+        language: "",
+      };
+      const stored = readMockSettings();
+      const merged = { ...defaults, ...stored };
+      return Object.entries(merged) as T;
+    }
+    case "set_setting": {
+      const key = String(args["key"] ?? "");
+      const value = String(args["value"] ?? "");
+      const stored = readMockSettings();
+      stored[key] = value;
+      writeMockSettings(stored);
+      return undefined as T;
+    }
     case "engine_selfcheck":
-      return { ytdlp_ok: true, ytdlp_version: "mock-2026.08.19", ffmpeg_ok: true, engine_path: null, message: "引擎自检通过（mock）" } as T;
+      return { ytdlp_ok: true, ytdlp_version: "mock-2026.08.19", ffmpeg_ok: true, engine_path: null, message: "引擎自检通过" } as T;
     case "cookie_status":
       return [["douyin", true], ["bilibili", false], ["youtube", false]] as T;
     case "detect_browsers":
       return [["chrome", "Chrome"], ["edge", "Edge"]] as T;
     case "cookies_import_from_browser":
-      return "已导入 12 条该站点 Cookie（mock）" as T;
+      return "已导入 12 条该站点 Cookie" as T;
     case "engine_check_update":
       return { current_version: "2026.08.19", latest_version: "2026.08.19", has_update: false } as T;
     case "engine_repair":
-      return { ytdlp_ok: true, ytdlp_version: null, ffmpeg_ok: true, engine_path: null, message: "组件均正常，无需修复（mock）" } as T;
+      return { ytdlp_ok: true, ytdlp_version: "mock-2026.08.19", ffmpeg_ok: true, engine_path: null, message: "组件均正常，无需修复" } as T;
+    case "export_logs":
+      return "D:\\Downloads\\opengrab-logs.zip" as T;
     case "transcript_create": {
       const t = args["new"] as NewTranscriptInput;
       const id = `mock-tr${mockTranscriptSeq++}`;
@@ -353,6 +414,36 @@ async function mockInvoke<T>(cmd: string, args: Record<string, unknown>): Promis
         duration: t.duration,
         state: "pending",
         stage: null,
+        source: null,
+        txt_path: null,
+        srt_path: null,
+        error_code: null,
+        error_msg: null,
+        created_at: Date.now(),
+        finished_at: null,
+      });
+      return id as T;
+    }
+    case "pick_local_video_file": {
+      const picked: PickedLocalFile = {
+        path: "D:\\Videos\\本地演示视频.mp4",
+        name: "本地演示视频.mp4",
+      };
+      return picked as T;
+    }
+    case "transcript_create_local": {
+      const t = args["new"] as NewLocalTranscriptInput;
+      const id = `mock-tr${mockTranscriptSeq++}`;
+      const base = t.file_path.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "") || "本地视频";
+      mockTranscripts.unshift({
+        id,
+        url: t.file_path,
+        site: "local",
+        title: base,
+        uploader: null,
+        duration: null,
+        state: "pending",
+        stage: "preparing_audio",
         source: null,
         txt_path: null,
         srt_path: null,
