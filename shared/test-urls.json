@@ -1,0 +1,78 @@
+{
+  "$comment": "批量测试链接集（发布前回归用）。链接为公开渠道收集的真实样例；YouTube 条目待在可访问网络环境下回填。",
+  "$schema-note": "kind: single(单视频) | multi_p(多P) | playlist_or_collection(合集/列表) | short_link(短链) | share_text(分享文本)。expect: parse 期望可解析；字段仅用于测试报告，不参与契约比较。",
+  "version": 1,
+  "collected_at": "2026-09-28",
+  "sites": {
+    "bilibili": {
+      "base_urls": [
+        "https://www.bilibili.com/video/BV14Baa6JENd",
+        "https://www.bilibili.com/video/BV1s8aq6FEfJ",
+        "https://www.bilibili.com/video/BV1fWab6wEqp",
+        "https://www.bilibili.com/video/BV15ieC6TEq3",
+        "https://www.bilibili.com/video/BV17WhX6xEWn",
+        "https://www.bilibili.com/video/BV1V6ho6cEQw",
+        "https://www.bilibili.com/video/BV1TZac6NEmK",
+        "https://www.bilibili.com/video/BV1dsai6CErz",
+        "https://www.bilibili.com/video/BV11Cht6vE47",
+        "https://www.bilibili.com/video/BV1Hxah6BEGy"
+      ],
+      "special": [
+        {
+          "kind": "multi_p",
+          "url": "https://www.bilibili.com/video/BV14Baa6JENd",
+          "expect": "parse",
+          "note": "4 分 P（公开 pagelist API 核实）"
+        },
+        {
+          "kind": "playlist_or_collection",
+          "url": "https://space.bilibili.com/401742377/lists/1714898",
+          "expect": "parse",
+          "note": "真实合集（原神官方，公开 API 核实 sid=1714898）"
+        }
+      ]
+    },
+    "douyin": {
+      "base_urls": [
+        "https://www.douyin.com/video/7683059861450984738",
+        "https://www.douyin.com/video/7683125314574126363",
+        "https://www.douyin.com/video/7675627612919614774",
+        "https://www.douyin.com/video/7666774315384372859",
+        "https://www.douyin.com/video/7677809371497221419",
+        "https://www.douyin.com/video/7684663756647749989",
+        "https://www.douyin.com/video/7671937186165509414",
+        "https://www.douyin.com/video/7672311157362311345",
+        "https://www.douyin.com/video/7685305811942758502",
+        "https://www.douyin.com/video/7687523334019403023"
+      ],
+      "special": [
+        {
+          "kind": "short_link",
+          "url": "https://v.douyin.com/sLDScR",
+          "expect": "parse_after_expand",
+          "note": "真实短链，展开为 share/forward/6792858421352729859，需归一化为 /video/{id}（yt-dlp 不支持 share/forward 路径）"
+        },
+        {
+          "kind": "share_text",
+          "url": "8.47 复制打开抖音，看看【XXX的作品】真的会谢 https://v.douyin.com/sLDScR/ 复制此链接，打开抖音，直接观看视频！",
+          "expect": "extract_then_parse",
+          "note": "F-02 分享文本提取用例（内含真实短链）"
+        }
+      ],
+      "cookie_note": "yt-dlp 主路径可能因风控不可用；应用内抖音解析/下载由兜底完成（自动生成游客 ttwid + 分享页解析），不依赖用户配置 Cookie。兜底真实回归：cargo run --example douyin_fallback_real -- --batch。"
+    },
+    "youtube": {
+      "base_urls": [],
+      "special": [],
+      "todo": "开发环境无法直连 YouTube（2026-09-28 实测超时）。需要使用者提供可访问网络环境后回填 10 条真实链接；在此之前 YouTube 相关验证项标记为待验证。"
+    },
+    "generic_negative": {
+      "note": "负向用例：用于 URL 提取/错误码映射的单元测试，不进批量解析回归。",
+      "cases": [
+        "https://example.com/not-a-video",
+        "这不是链接，纯属一段文本",
+        "https://www.bilibili.com/blackboard/topic.html"
+      ]
+    }
+  }
+}

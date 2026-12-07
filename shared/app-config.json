@@ -1,0 +1,30 @@
+{
+  "$comment": "应用全局配置（应用名/包名唯一事实来源）：正式定名 OpenGrab。本公开发布仓库仅包含 Windows 桌面端；android_* 字段为历史兼容保留。",
+  "$comment2": "改名涉及 tauri.conf.json/Cargo.toml/package.json 等处已完成。license.desktop 元数据字段仍为 TBD（见 README 项目状态）；仓库根 LICENSE 文件已为 MIT。",
+  "app_name": "OpenGrab",
+  "app_name_zh": "视频下载",
+  "package": {
+    "windows_identifier": "com.opengrab.desktop",
+    "android_application_id": "com.opengrab.app"
+  },
+  "version": "0.1.0",
+  "min_platform": {
+    "windows": "10+ (x64)",
+    "android_api": 29
+  },
+  "license": {
+    "desktop": "TBD（发布前确认，倾向 MIT/Apache-2.0）",
+    "android": "GPL-3.0（依赖 youtubedl-android，其 Maven Central POM 实查为 GPL-3.0，2026-09-29 核实）"
+  },
+  "engine_dir_name": "engine",
+  "cookie_dir_name": "cookies",
+  "defaults": {
+    "max_concurrent_tasks": 3,
+    "retry_network_times": 2,
+    "retry_backoff_seconds": [
+      2,
+      8
+    ],
+    "filename_template": "{作者}-{标题} [{id}]"
+  }
+}

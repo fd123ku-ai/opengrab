@@ -1,0 +1,56 @@
+{
+  "$comment": "外部引擎二进制版本清单（唯一事实来源）：桌面端 updater 编译期内嵌（include_str）读取，下载源/镜像/哈希以此为准；yt-dlp 用官方 SHA2-256SUMS 实时校验，ffmpeg 需登记静态 sha256，缺失即拒绝安装（D-12）。版本号只填已实际核实的值。",
+  "$schema-note": "sha256 为该平台二进制的 SHA2-256 十六进制值；source 仅允许官方 Release 或本清单登记的镜像地址。",
+  "version": 2,
+  "engines": {
+    "yt-dlp": {
+      "verified_version": "2026.08.19",
+      "version_source": "pip(PyPI) 与官方独立 exe 双重核实于 2026-09-28",
+      "verified_sha256": "66674953fe251b89f4d08c5f0e35e0728679bd67ab3d7d05c0562af101dd3e7a",
+      "sha256_source": "2026-09-28 经 ghfast.top 镜像下载 yt-dlp.exe，与官方 SHA2-256SUMS 逐字节比对一致",
+      "channels": {
+        "stable": {
+          "url": "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe",
+          "sha256_url": "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
+        }
+      },
+      "mirrors": [
+        {
+          "name": "ghfast.top",
+          "url_template": "https://ghfast.top/{}",
+          "verified": "2026-09-28 实测可用（SHA2-256SUMS 与 yt-dlp.exe 均成功）"
+        },
+        {
+          "name": "gh-proxy.com",
+          "url_template": "https://gh-proxy.com/{}",
+          "verified": "2026-09-28 实测 SUMS 可达"
+        },
+        {
+          "name": "ghproxy.net",
+          "url_template": "https://ghproxy.net/{}",
+          "verified": "2026-09-28 实测 SUMS 可达"
+        }
+      ],
+      "js_runtime": {
+        "note": "YouTube 解析所需 JS 运行时参数已用 2026.08.19 版 --help 核实；2026-09-29 起桌面端引擎适配层自动携带 --js-runtimes（EngineLocator 探测 engine/deno.exe）",
+        "flag": "--js-runtimes RUNTIME[:PATH]",
+        "bundled_runtime": "deno 2.9.7（见 deno 节，engine_repair 自动安装）"
+      }
+    },
+    "ffmpeg": {
+      "verified_version": "n8.1.3-6-gff48edd8b2-20260928",
+      "version_source": "2026-09-29 经 ghfast.top 镜像完整下载上述固定日期资产（170,611,411 字节）解包实测 ffmpeg -version；LGPL 配置特征实测核对（禁用 libx264/libx265/libxvid/libfdk-aac，--enable-version3）",
+      "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-28-13-06/ffmpeg-n8.1.3-6-gff48edd8b2-win64-lgpl-8.1.zip",
+      "sha256": "4902e94df2cd65d3e36e06a25f36f3757a541d2227cfac675bec599cd76aacdd",
+      "license_note": "分发使用 LGPL 构建（BtbN/FFmpeg-Builds 的 win64-lgpl 变体，updater 实际下载源；已实测该包配置禁用 libx264/libx265/libxvid/libfdk-aac 且 --enable-version3），避免 GPL 传染。技术核验不等于完整法律合规结论，整体许可证策略见 BLOCKERS B-8",
+      "sha256_note": "2026-09-29 对上述 URL 实测计算（170,611,411 字节，zip 完整性校验通过）。URL 为 BtbN 固定日期 autobuild release 资产，内容不可变：URL 与 SHA2-256 一一绑定成可重复构建链，不会随上游自动重编译失效，发布检查无需定期复核。**不可改用 `releases/latest` 滚动资产**（实测同版本号的 latest zip 与 dated zip 字节数不同——170,609,779 vs 170,611,411，并非同一文件，固定哈希配滚动 URL 必然失配）。升级 FFmpeg = 主动同时更新本对 url+sha256。校验失败错误的 raw 含 expected/got 两个哈希供诊断。"
+    },
+    "deno": {
+      "verified_version": "2.9.7",
+      "version_source": "2026-09-29 经 ghfast.top 镜像下载官方 Release（deno --version 实测 2.9.7）。实测 2026.08.19 稳定版解析 YouTube：无 deno 时全客户端无格式/反爬拦截（含有效登录 Cookie），加 --js-runtimes 后 8K 全格式（含无 Cookie）",
+      "url": "https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-pc-windows-msvc.zip",
+      "sha256": "a0c3101b4158d1dfb7d6a78a7bf0f3de80c96bb423c152beec8beb22786f2238",
+      "sha256_note": "2026-09-29 对上述官方 Release zip 实测计算（42,630,221 字节）；固定版本号 URL 避免 latest 漂移导致哈希失配（同 FFmpeg fail-closed 策略）。updater 解压提取 deno.exe 到引擎目录根，engine_repair 缺失时自动安装。"
+    }
+  }
+}

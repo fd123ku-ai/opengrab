@@ -1,0 +1,40 @@
+[package]
+name = "opengrab"
+version = "0.1.0"
+edition = "2024"
+default-run = "opengrab"
+
+[dependencies]
+dirs = "7.0.0"
+env_logger = "0.11.11"
+log = "0.4.34"
+once_cell = "1.21.4"
+open = "5.4.4"
+regex = "1.13.1"
+reqwest = { version = "0.13.5", features = ["json", "gzip"] }
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+sha2 = "0.11.0"
+# devtools 仅 debug 构建需要（Tauri 2 debug 默认含 devtools，feature 只影响 release；不开启避免发布包带调试口）
+tauri = { version = "2.12.0", features = [] }
+thiserror = "2.0.21"
+tokio = { version = "1.53.1", features = ["process", "io-util", "macros", "rt-multi-thread", "sync", "time", "fs"] }
+win32job = "2.0.3"
+windows = { version = "0.62.2", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_System_Memory", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
+zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
+
+[lib]
+name = "opengrab_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "opengrab"
+path = "src/main.rs"
+
+[[bin]]
+name = "opengrab-cli"
+path = "src/bin/opengrab_cli.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.7.0", features = [] }

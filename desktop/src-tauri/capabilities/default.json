@@ -1,0 +1,13 @@
+{
+  "$schema": "gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "最小权限：核心默认能力 + 自绘标题栏所需的窗口控制（拖拽/最小化/最大化/关闭）；业务通过自定义 Command 暴露，不开放 shell/fs 等高危 API",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close"
+  ]
+}

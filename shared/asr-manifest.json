@@ -1,0 +1,65 @@
+{
+  "$comment": "本地语音识别（ASR）组件清单（唯一事实来源）：Rust 端 asr::manager 编译期内嵌（include_str）读取；下载源/镜像/哈希以此为准。模型选择依据以本仓库 README 与实测为准。版本号只填已实际核实的值；sha256 缺失即拒绝安装（fail-closed，同 engine-manifest 的 fail-closed 规则）。",
+  "$schema-note": "whisper_cpp.url 为 GitHub Release 资产（固定 build tag，内容不可变）；models.*.urls 按序尝试（hf-mirror 为大陆可达镜像，huggingface 为官方源），哈希对两端一致、校验失败即拒绝落盘。",
+  "version": 1,
+  "whisper_cpp": {
+    "verified_version": "1.9.6",
+    "version_source": "2026-11-29 下载固定 build tag b5907 的 whisper-bin-win-cuda-12.4.0-x64.zip，解包在 RTX 5060 上实测 whisper-cli.exe --version 输出 1.9.6 与 CUDA0 转写可用；最小运行集（whisper-cli.exe + whisper.dll + ggml*.dll + CUDA 12.4 DLL）实测可执行",
+    "release_tag": "b5907",
+    "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cuda-12.4.0-x64.zip",
+    "sha256": "34f872ce724ca1ff0a4afca481853e5ee74250f8cb22153e499f953562846039",
+    "sha256_note": "2026-11-29 对照 GitHub Release b5907 API digest 核实（735,571,214 字节；zip 解包与 RTX 5060 CUDA0 运行验证通过）。release tag 为固定构建号，内容不可变。",
+    "extract": [
+      "whisper-cli.exe",
+      "whisper.dll",
+      "ggml.dll",
+      "ggml-base.dll",
+      "ggml-cuda.dll",
+      "ggml-cpu-alderlake.dll",
+      "ggml-cpu-cannonlake.dll",
+      "ggml-cpu-cascadelake.dll",
+      "ggml-cpu-haswell.dll",
+      "ggml-cpu-icelake.dll",
+      "ggml-cpu-sandybridge.dll",
+      "ggml-cpu-skylakex.dll",
+      "ggml-cpu-sse42.dll",
+      "ggml-cpu-x64.dll",
+      "cublas64_12.dll",
+      "cublasLt64_12.dll",
+      "cudart64_12.dll",
+      "nvblas64_12.dll",
+      "nvrtc64_120_0.dll",
+      "nvrtc-builtins64_124.dll"
+    ],
+    "extract_note": "只解压 whisper-cli 的 CUDA 12.4 最小运行集（exe + 依赖 DLL），不落盘 zip 内其余开发工具；列表经 RTX 5060 实测可用。",
+    "mirrors": [
+      { "name": "ghfast.top", "url_template": "https://ghfast.top/{}" },
+      { "name": "gh-proxy.com", "url_template": "https://gh-proxy.com/{}" },
+      { "name": "ghproxy.net", "url_template": "https://ghproxy.net/{}" }
+    ]
+  },
+  "models": {
+    "large-v3-turbo-q5_0": {
+      "file_name": "ggml-large-v3-turbo-q5_0.bin",
+      "size_bytes": 574041195,
+      "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+      "urls": [
+        "https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+      ],
+      "source_note": "whisper.cpp 官方模型仓库（ggerganov/whisper.cpp，MIT）的 q5_0 量化版；hf-mirror 为 Hugging Face 大陆镜像。2026-10-08 经 hf-mirror 实测下载并计算哈希。"
+    },
+    "small": {
+      "file_name": "ggml-small.bin",
+      "size_bytes": 487601967,
+      "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+      "urls": [
+        "https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin"
+      ],
+      "source_note": "M0-3 对比候选（体积更小、速度更快、中文准确率略低）。2026-10-08 经 hf-mirror 实测下载并计算哈希。"
+    }
+  },
+  "default_model": "large-v3-turbo-q5_0",
+  "default_model_note": "M0-3 实测（3 个中文真实样本 × 2 模型，见 docs/m0-transcript.md）：large-v3-turbo-q5_0 中文准确率明显更好（small 出现「看城市一个头看」类明显误识别），峰值内存两者相当（约 0.9GB）、耗时约 0.4 倍速实时（本机 20 逻辑核），满足「普通 Windows 电脑可运行」；按优先级（准确率 > 可运行 > 速度 > 体积）选定为默认。"
+}

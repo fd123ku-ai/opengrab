@@ -1,0 +1,109 @@
+{
+  "$comment": "错误码唯一事实来源。修改只能追加，不得改动既有错误码的含义。（2026-10-02 安卓端移出主项目存档于 E 盘 video-downloader-android 目录，其存档副本不再同步；本文件以桌面端为准。）",
+  "version": 1,
+  "codes": {
+    "NETWORK": {
+      "meaning": "超时/断网/DNS 解析失败等网络错误",
+      "user_message": "网络连接失败",
+      "user_action": "请检查网络连接或代理设置后重试",
+      "auto_retry": true,
+      "max_auto_retries": 2
+    },
+    "NEED_LOGIN": {
+      "meaning": "需要登录/会员/风控验证",
+      "user_message": "该内容需要登录后才能访问",
+      "user_action": "请在设置中配置该站点的 Cookie",
+      "auto_retry": false
+    },
+    "FORBIDDEN": {
+      "meaning": "403 拒绝访问 / 链接已过期",
+      "user_message": "链接被拒绝访问或已过期",
+      "user_action": "请重新解析一次；仍失败请更新该站点 Cookie",
+      "auto_retry": false
+    },
+    "GEO_RESTRICTED": {
+      "meaning": "地区限制，当前网络位置不可观看",
+      "user_message": "该内容在当前地区不可用",
+      "user_action": "请在设置中配置代理后重试",
+      "auto_retry": false
+    },
+    "UNSUPPORTED": {
+      "meaning": "站点或链接类型不支持",
+      "user_message": "暂不支持该链接",
+      "user_action": "请确认链接来自受支持的视频站点",
+      "auto_retry": false
+    },
+    "UNAVAILABLE": {
+      "meaning": "视频已删除/设为私有",
+      "user_message": "该视频不存在或已删除",
+      "user_action": "请确认链接是否正确",
+      "auto_retry": false
+    },
+    "FORMAT_UNAVAILABLE": {
+      "meaning": "所选清晰度/格式不存在",
+      "user_message": "所选清晰度不可用",
+      "user_action": "已自动回退到最接近的可用清晰度",
+      "auto_retry": false
+    },
+    "ENGINE_OUTDATED": {
+      "meaning": "站点改版导致引擎解析失败，引擎版本过旧",
+      "user_message": "解析失败，引擎可能已过时",
+      "user_action": "请在设置中一键更新引擎后重试",
+      "auto_retry": false
+    },
+    "ENGINE_BROKEN": {
+      "meaning": "缺少 ffmpeg/JS 运行时，或引擎文件损坏",
+      "user_message": "下载引擎组件异常",
+      "user_action": "请在设置中运行自检修复",
+      "auto_retry": false
+    },
+    "DISK": {
+      "meaning": "磁盘空间不足或无写权限",
+      "user_message": "磁盘空间不足或无法写入",
+      "user_action": "请更换保存目录或清理磁盘空间",
+      "auto_retry": false
+    },
+    "CANCELED": {
+      "meaning": "用户主动取消",
+      "user_message": "任务已取消",
+      "user_action": "",
+      "auto_retry": false
+    },
+    "BROWSER_COOKIE_UNAVAILABLE": {
+      "meaning": "浏览器 Cookie 读取失败：浏览器正在运行（Cookie 数据库被锁定，yt-dlp issue #7271）或对应浏览器未安装，或 Chrome/Edge 127+ 应用绑定加密无法解密（yt-dlp issue #10927）",
+      "user_message": "无法读取浏览器 Cookie",
+      "user_action": "请关闭对应浏览器后重试；若仍失败，请在设置中导入 cookies.txt",
+      "auto_retry": false
+    },
+    "TRANSCRIPT_UNAVAILABLE": {
+      "meaning": "提取文案失败：视频既无可用的平台字幕，本地语音识别也未产出内容（无人声或识别结果为空）",
+      "user_message": "未能提取到文案",
+      "user_action": "请确认视频包含清晰人声后重试",
+      "auto_retry": false
+    },
+    "ASR_ENGINE_BROKEN": {
+      "meaning": "本地语音识别组件（whisper.cpp）缺失或损坏，无法启动识别",
+      "user_message": "语音识别组件异常",
+      "user_action": "请点击「安装/修复组件」重新安装本地识别组件",
+      "auto_retry": false
+    },
+    "ASR_MODEL_MISSING": {
+      "meaning": "语音识别模型文件未安装、缺失或校验失败",
+      "user_message": "语音识别模型未安装或已损坏",
+      "user_action": "请点击「安装/修复组件」下载识别模型后重试",
+      "auto_retry": false
+    },
+    "ASR_FAILED": {
+      "meaning": "本地语音识别执行失败（whisper.cpp 非正常退出或未产出结果）",
+      "user_message": "语音识别失败",
+      "user_action": "请重试；若反复失败请在设置中导出日志反馈",
+      "auto_retry": false
+    },
+    "UNKNOWN": {
+      "meaning": "其他未识别错误",
+      "user_message": "发生未知错误",
+      "user_action": "请在设置中导出日志反馈问题",
+      "auto_retry": false
+    }
+  }
+}

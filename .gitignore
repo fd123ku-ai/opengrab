@@ -1,0 +1,76 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+target/
+build/
+.gradle/
+*.class
+
+# Tauri generated
+desktop/src-tauri/gen/
+
+# Engine binaries (downloaded at runtime / first launch; not for git)
+*.exe
+!desktop/src-tauri/bin/.gitkeep
+/engine/
+bin/ytdlp/
+tools/tmp/
+
+# Whisper / ASR models and local engine installs
+*.bin
+*.gguf
+**/whisper-bin*/
+**/models/ggml-*.bin
+
+# Secrets & credentials (never commit)
+*.keystore
+*.jks
+key.properties
+keystore.properties
+cookies*.txt
+*.cookie
+.env
+.env.*
+!.env.example
+secrets/
+
+# Local databases / user data
+*.db
+*.db-wal
+*.db-shm
+tasks.db
+
+# Logs & temp
+*.log
+logs/
+tmp/
+temp/
+.cache/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Rust backup
+**/*.rs.bk
+
+# Session / AI tool caches
+.workbuddy/
+.zcodeignore/
+.zcodeignore
+
+# Upstream checkouts (reference only; not redistributable via this repo)
+yt-dlp-master/
+
+# Local promo renders / large media dumps
+*.mp4
+*.mkv
+*.webm
+!desktop/public/mock/**
+
+# Coverage / test artifacts
+coverage/
+.nyc_output/
