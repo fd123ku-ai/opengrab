@@ -75,14 +75,6 @@ export const IconText = make(
   </>,
 );
 
-/** 视频格式（摄像机） */
-export const IconVideo = make(
-  <>
-    <rect x="2.5" y="6" width="13.5" height="12" rx="2.2" />
-    <path d="m21.5 8.6-5.5 3.4 5.5 3.4z" />
-  </>,
-);
-
 /** 音频格式（音符） */
 export const IconMusic = make(
   <>
