@@ -624,18 +624,6 @@ button.danger:hover:not(:disabled) {
   color: var(--danger);
 }
 
-button.plain {
-  border-color: transparent;
-  background: transparent;
-  color: var(--accent);
-  padding: 4px 8px;
-}
-
-button.plain:hover:not(:disabled) {
-  background: var(--accent-soft);
-  color: var(--accent-hover);
-}
-
 /* 键盘可达：统一点睛描边 */
 button:focus-visible,
 input:focus-visible,
